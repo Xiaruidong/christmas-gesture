@@ -51,7 +51,7 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  "three": "./libs/three.module.js"
 } }
 </script>
 <script type="module">
@@ -244,11 +244,11 @@ async function startCamera() {
   });
   video.srcObject = stream;
   await new Promise(r => video.onloadedmetadata = r);
-  const { Hands, HAND_CONNECTIONS } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js');
-  const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
+  const { Hands, HAND_CONNECTIONS } = await import('./libs/hands.js');
+  const hands = new Hands({ locateFile: f => `./libs/${f}` });
   hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .5 });
   hands.onResults(onResults);
-  const { Camera } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js');
+  const { Camera } = await import('./libs/camera_utils.js');
   const cam = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 640, height: 480 });
   await cam.start();
   document.getElementById('loading').style.display = 'none';

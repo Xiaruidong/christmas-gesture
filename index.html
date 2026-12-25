@@ -44,9 +44,17 @@
   🖐 <b>张开手掌</b>：漫天大雪<br>
   ✌️ <b>比 V</b>：糖果雨 + 礼物盒<br>
   👍 <b>点赞</b>：圣诞烟花<br>
-  ✊ <b>握拳</b>：彩球亮灯 / 暂停雪花
+  ✊ <b>握拳</b>：彩球亮灯 / 暂停雪花<br>
+  ⌨️ 键盘 <b>1/2/3/4</b>：同样的魔法（备用）
 </div>
 <div id="toast"></div>
+<div id="camStatus" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%);
+  z-index:15; background:rgba(10,25,45,.75); color:#fff; padding:10px 20px; border-radius:24px;
+  font-size:14px; border:1px solid rgba(255,120,120,.5); text-align:center">
+  📷 请在浏览器弹窗中<b style="color:#7CFC00">允许</b>使用摄像头
+  <button id="retryCam" style="margin-left:12px; padding:4px 14px; border:none; border-radius:12px;
+    background:#ff5a5a; color:#fff; cursor:pointer">重试</button>
+</div>
 <div id="loading"><div class="spin"></div><div>正在唤醒圣诞魔法…<br>请允许使用摄像头</div></div>
 
 <script type="importmap">
@@ -238,25 +246,51 @@ function triggerGesture(g) {
   }
 }
 
+// 3D 场景就绪后立即进入（不等摄像头）
+setTimeout(() => { document.getElementById('loading').style.display = 'none'; }, 800);
+
+const camStatus = document.getElementById('camStatus');
+const retryBtn = document.getElementById('retryCam');
+retryBtn.addEventListener('click', () => { camStatus.style.display = 'none'; startCamera(); });
+
+function camError(msg) {
+  camStatus.innerHTML = `📷 摄像头不可用：${msg} `;
+  camStatus.appendChild(retryBtn);
+  retryBtn.style.display = 'inline-block';
+  camStatus.style.display = 'block';
+}
+
 async function startCamera() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: 640, height: 480, facingMode: 'user' }
-  });
-  video.srcObject = stream;
-  await new Promise(r => video.onloadedmetadata = r);
+  retryBtn.style.display = 'none';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: 'user' }
+    });
+    video.srcObject = stream;
+    await new Promise(r => video.onloadedmetadata = r);
+    camStatus.style.display = 'none';
   const { Hands, HAND_CONNECTIONS } = await import('./libs/hands.js');
   const hands = new Hands({ locateFile: f => `./libs/${f}` });
   hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .5 });
   hands.onResults(onResults);
   const { Camera } = await import('./libs/camera_utils.js');
   const cam = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 640, height: 480 });
-  await cam.start();
-  document.getElementById('loading').style.display = 'none';
+    await cam.start();
+    camStatus.style.display = 'none';
+  } catch (err) {
+    camError(err.name === 'NotAllowedError' ? '权限被拒绝，请点击地址栏🔒图标允许摄像头' :
+             err.name === 'NotFoundError' ? '未检测到摄像头设备' : err.message);
+  }
 }
-startCamera().catch(err => {
-  document.getElementById('loading').innerHTML =
-    `<div style="max-width:420px;text-align:center">⚠️ 摄像头启动失败：${err.message}<br><br>
-    请通过本地服务器（http://localhost）打开本页，并允许摄像头权限。</div>`;
+// 请求摄像头前先给出提示（浏览器弹窗可能不明显）
+camStatus.style.display = 'block';
+retryBtn.style.display = 'none';
+startCamera();
+
+/* 键盘备用玩法：1下雪 2礼物 3烟花 4彩灯 */
+addEventListener('keydown', e => {
+  const map = { '1': 'palm', '2': 'victory', '3': 'thumb', '4': 'fist' };
+  if (map[e.key]) { triggerGesture(map[e.key]); showToast(map[e.key]); }
 });
 
 /* ============ 动画循环 ============ */
